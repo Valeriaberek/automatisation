@@ -1,0 +1,16 @@
+meta {
+  name: Rafale - Ticket critique
+  type: http
+  seq: 3
+}
+post {
+  url: http://localhost:5678/webhook/fb94beff-1c4a-41c0-b613-9720eb410374
+  body: json
+  auth: none
+}
+body:json {
+  {"record":{"id":"7048f85b-ec76-413a-8d33-49d7a861fc21","titre":"Recette rafale - ticket critique","description":"Ticket synthetique pour la recette Bruno","priorite":"critique","statut":"nouveau"},"table":"tickets","schema":"public","old_record":null,"type":"INSERT"}
+}
+assert {
+  res.status: eq 200
+}

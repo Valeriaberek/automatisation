@@ -1,0 +1,16 @@
+meta {
+  name: Ticket nominal
+  type: http
+  seq: 2
+}
+post {
+  url: http://localhost:5678/webhook/fb94beff-1c4a-41c0-b613-9720eb410374
+  body: json
+  auth: none
+}
+body:json {
+  {"record":{"description":"Ticket synthetique Bruno TP 3","id":"6426df3c-c9a4-4989-86bd-fe0cf1d6c6ab","organisation_id":"9130d07f-e468-47a0-9b7e-efc0cd12e4fd","priorite":"normale","statut":"nouveau","titre":"Recette TP 3 - ticket nominal"},"table":"tickets","schema":"public","old_record":null,"type":"INSERT"}
+}
+assert {
+  res.status: eq 200
+}

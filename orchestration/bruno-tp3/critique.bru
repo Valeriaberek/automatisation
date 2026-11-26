@@ -1,0 +1,16 @@
+meta {
+  name: Ticket critique
+  type: http
+  seq: 1
+}
+post {
+  url: http://localhost:5678/webhook/fb94beff-1c4a-41c0-b613-9720eb410374
+  body: json
+  auth: none
+}
+body:json {
+  {"record":{"description":"Ticket synthetique Bruno TP 3","id":"f0d04138-f7da-42fc-8055-b25a6e17d757","organisation_id":"9130d07f-e468-47a0-9b7e-efc0cd12e4fd","priorite":"critique","statut":"nouveau","titre":"Recette TP 3 - ticket critique"},"table":"tickets","schema":"public","old_record":null,"type":"INSERT"}
+}
+assert {
+  res.status: eq 200
+}
