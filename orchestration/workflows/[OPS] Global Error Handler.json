@@ -1,0 +1,128 @@
+{
+  "name": "[OPS] Global Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "7e445f85-dce6-4b0c-835b-c40d979738ba",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const snapshot = $json && typeof $json === \"object\" && !Array.isArray($json) ? $json : {};\nconst execution = snapshot?.execution;\nconst error = execution?.error ?? snapshot?.trigger?.error;\nfunction text(value) {\n  if (typeof value !== \"string\" && typeof value !== \"number\") return \"unknown\";\n  return String(value).trim() || \"unknown\";\n}\nreturn { json: {\n  execution_id: text(execution?.id),\n  workflow_name: text(snapshot?.workflow?.name),\n  failed_node: text(execution?.lastNodeExecuted ?? execution?.error?.node?.name ?? snapshot?.trigger?.error?.node?.name ?? \"unknown\"),\n  error_message: text(error?.message ?? error?.cause?.message),\n  payload_snapshot: snapshot,\n} };"
+      },
+      "id": "77b0c47d-354c-455b-bafa-e15d1fe0dfcd",
+      "name": "Normaliser erreur DLQ",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ajukbuiydzbrxfoclfks.supabase.co/rest/v1/error_logs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "id": "265c56ff-47d0-458c-b2b5-8bc33a943004",
+      "name": "Archiver dans error_logs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        512,
+        -96
+      ],
+      "retryOnFail": false,
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "368dee38d729a08d",
+          "name": "Supabase service_role - Tickets et audit"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "={{ [\n  \"**Alerte n8n**\",\n  \"Workflow : \" + $json.workflow_name.slice(0, 180),\n  \"Execution : \" + $json.execution_id.slice(0, 90),\n  \"Noeud : \" + $json.failed_node.slice(0, 180),\n  \"Erreur : \" + $json.error_message.slice(0, 1200)\n].join(\"\\n\")\n  .replace(/https?:\\/\\/[^\\s<>\"']+/gi, \"[URL masquee]\")\n  .replace(/\\bBearer\\s+[\\w.-]+/gi, \"Bearer [masque]\")\n  .replace(/\\bsb_(?:secret|publishable)_[\\w-]+/gi, \"[cle masquee]\")\n  .replace(/@/g, \"\\uFF20\") }}",
+        "options": {
+          "wait": true
+        }
+      },
+      "id": "a3ab016b-e88a-40cd-ab29-79d66538bfbf",
+      "name": "Alerter Discord astreinte",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        512,
+        112
+      ],
+      "retryOnFail": false,
+      "webhookId": "c90b9c23-4a41-421e-92de-a5cd89b787c4",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "f590033fd9783b91",
+          "name": "Discord - alertes PATCH Supabase"
+        }
+      },
+      "onError": "continueErrorOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normaliser erreur DLQ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normaliser erreur DLQ": {
+      "main": [
+        [
+          {
+            "node": "Archiver dans error_logs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Alerter Discord astreinte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "7d2889fc-7816-4ac5-9c21-4a889b6a36e1",
+  "meta": {
+    "instanceId": "8a92f12dd1bb8388beb4a800b7ab4d054d63441c5ce3b7014714f9ae10815410"
+  },
+  "nodeGroups": [],
+  "id": "BfvioaM5JDR5Nnat",
+  "tags": []
+}

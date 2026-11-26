@@ -1,0 +1,281 @@
+{
+  "name": "[SUB] Audit & Notification",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "idempotency_key"
+            },
+            {
+              "name": "workflow_name"
+            },
+            {
+              "name": "ticket_id"
+            },
+            {
+              "name": "statut"
+            },
+            {
+              "name": "details",
+              "type": "object"
+            },
+            {
+              "name": "alert_message"
+            }
+          ]
+        }
+      },
+      "id": "defff685-797d-438d-99e8-24e1fde7d087",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "notes": "idempotency_key (255 max), workflow_name (120 max), statut (processing, success ou ignored), ticket_id (UUID ou null), details (objet JSON). alert_message vide ou absent ne declenche aucune notification."
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const { idempotency_key, workflow_name, statut, details, ticket_id, alert_message } = $json;\nreturn { json: {\n  audit: {\n    idempotency_key, workflow_name, statut, details: details ?? {},\n    ticket_id: typeof ticket_id === \"string\" ? (ticket_id.trim() || null) : (ticket_id ?? null),\n  },\n  alert_message: typeof alert_message === \"string\" ? alert_message.trim() : \"\",\n} };"
+      },
+      "id": "7b8de698-99eb-4c78-8075-701ade9d292a",
+      "name": "Preparer audit et alerte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ajukbuiydzbrxfoclfks.supabase.co/rest/v1/workflow_logs?on_conflict=idempotency_key",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Prefer",
+              "value": "resolution=merge-duplicates,return=representation"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.audit }}",
+        "options": {}
+      },
+      "id": "ed2dea2a-f2b6-4769-936f-e1a7a052c11f",
+      "name": "Upsert workflow_logs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        0
+      ],
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "368dee38d729a08d",
+          "name": "Supabase service_role - Tickets et audit"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "35f3d6b6-cf63-4466-bff0-2b880288fd17",
+              "leftValue": "={{ $('Preparer audit et alerte').first().json.alert_message }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c8540e06-997f-4e85-bf40-dc4b7d0c812c",
+      "name": "Message non vide ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "webhook",
+        "content": "={{ $('Preparer audit et alerte').first().json.alert_message }}",
+        "options": {
+          "wait": true
+        }
+      },
+      "id": "11132668-8f97-469b-8058-b6fd5522b4f2",
+      "name": "Notifier sur Discord",
+      "type": "n8n-nodes-base.discord",
+      "typeVersion": 2,
+      "position": [
+        960,
+        -160
+      ],
+      "retryOnFail": false,
+      "webhookId": "13f79ab1-c494-4590-9686-cc00331efc62",
+      "credentials": {
+        "discordWebhookApi": {
+          "id": "ebb8f99f85530994",
+          "name": "Discord - notifications tickets critiques"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\"audit_ok\":false,\"notification_ok\":false} }];"
+      },
+      "id": "b992b824-4a94-4db8-a70c-040baeb9fec9",
+      "name": "Audit en echec",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\"audit_ok\":true,\"notification_ok\":false} }];"
+      },
+      "id": "4b9a9d57-d67a-4675-a71e-b8ff5089838e",
+      "name": "Audit seul ou notification en echec",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        48
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{ json: {\"audit_ok\":true,\"notification_ok\":true} }];"
+      },
+      "id": "1f909bf7-369a-4ccd-815c-0e2bedf98b03",
+      "name": "Audit et notification OK",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        -176
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Preparer audit et alerte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparer audit et alerte": {
+      "main": [
+        [
+          {
+            "node": "Upsert workflow_logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert workflow_logs": {
+      "main": [
+        [
+          {
+            "node": "Message non vide ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit en echec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message non vide ?": {
+      "main": [
+        [
+          {
+            "node": "Notifier sur Discord",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit seul ou notification en echec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notifier sur Discord": {
+      "main": [
+        [
+          {
+            "node": "Audit et notification OK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Audit seul ou notification en echec",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "3d0a4a98-ef6e-42dc-b27e-72fc30a5de40",
+  "meta": {
+    "instanceId": "8a92f12dd1bb8388beb4a800b7ab4d054d63441c5ce3b7014714f9ae10815410"
+  },
+  "nodeGroups": [],
+  "id": "8446828bd1798294",
+  "tags": []
+}

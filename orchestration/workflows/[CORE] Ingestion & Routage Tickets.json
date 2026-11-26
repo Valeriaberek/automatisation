@@ -1,0 +1,451 @@
+{
+  "name": "[CORE] Ingestion & Routage Tickets",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "fb94beff-1c4a-41c0-b613-9720eb410374",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -336,
+        -96
+      ],
+      "id": "8459090e-67b3-40f1-a82b-42f87aa9ae44",
+      "name": "Webhook",
+      "webhookId": "fb94beff-1c4a-41c0-b613-9720eb410374"
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().map(({ json }) => {\n  const body = json.body;\n  const record = body?.record;\n  if (!record || typeof record !== \"object\" || Array.isArray(record) || !record.id) {\n    throw new Error(\"Objet record ou identifiant de ticket invalide.\");\n  }\n  const table = body.table || \"tickets\";\n  const operation = body.type;\n  const statut_initial = record.statut || \"nouveau\";\n  const idempotency_key = [table, record.id, operation, statut_initial].join(\":\");\n  const titre = record.titre ?? \"\";\n  return { json: {\n    id: record.id, titre, description: record.description, priorite: record.priorite,\n    organisation_id: record.organisation_id, idempotency_key, workflow_name: \"[CORE] Ingestion & Routage Tickets\",\n    details: { table, operation, statut_initial, priorite: record.priorite },\n  } };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        -96
+      ],
+      "id": "caeca86d-e7aa-40c1-baa6-519917ea579c",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://ajukbuiydzbrxfoclfks.supabase.co/rest/v1/tickets?id=eq.{{ $('Code in JavaScript').first().json.id }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"statut\": \"en_cours\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1280,
+        -96
+      ],
+      "id": "44bf3e74-ca62-4ad8-8257-11b3db2f638e",
+      "name": "HTTP Request",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "368dee38d729a08d",
+          "name": "Supabase service_role - Tickets et audit"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "eeb99b5b-0317-4ad3-af76-e81a0fdba650",
+              "leftValue": "={{ $json.body.type }}",
+              "rightValue": "INSERT",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -128,
+        -96
+      ],
+      "id": "7be402b9-d807-4c21-beaf-d3fe03de3764",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "8446828bd1798294",
+          "mode": "list",
+          "cachedResultName": "[SUB] Audit & Notification"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "idempotency_key": "={{ $('Code in JavaScript').first().json.idempotency_key }}",
+            "workflow_name": "={{ $('Code in JavaScript').first().json.workflow_name }}",
+            "ticket_id": "={{ $('Code in JavaScript').first().json.id }}",
+            "statut": "success",
+            "details": "={{ $('Code in JavaScript').first().json.details }}",
+            "alert_message": "={{ $('Preparer notification critique').isExecuted ? $('Preparer notification critique').first().json.alert_message : '' }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "idempotency_key",
+              "displayName": "idempotency_key",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "ticket_id",
+              "displayName": "ticket_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "statut",
+              "displayName": "statut",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "details",
+              "displayName": "details",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            },
+            {
+              "id": "alert_message",
+              "displayName": "alert_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "b7c39e17-27bf-4593-aa41-f920ddedc94f",
+      "name": "Executer Audit et Notification",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        1536,
+        -96
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://ajukbuiydzbrxfoclfks.supabase.co/rest/v1/workflow_logs",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpCustomAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "idempotency_key",
+              "value": "={{ \"eq.\" + $('Code in JavaScript').first().json.idempotency_key }}"
+            },
+            {
+              "name": "select",
+              "value": "id"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9a0c7cb4-3533-4b7b-baff-cdc2ba7c954c",
+      "name": "GET workflow_logs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        336,
+        -96
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "httpCustomAuth": {
+          "id": "368dee38d729a08d",
+          "name": "Supabase service_role - Tickets et audit"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "7dffce67-96b4-429c-8419-5891dcf3cc6e",
+              "leftValue": "={{ $json.id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a010e689-aa47-481d-9444-3077fc11400f",
+      "name": "Inedit ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        576,
+        -96
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "3644e12a-7490-4efe-8c5a-0985823d0622",
+      "name": "Doublon - No Operation",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        816,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "14408d4b-3265-4ba5-8108-e22000108c00",
+              "leftValue": "={{ $('Code in JavaScript').first().json.priorite }}",
+              "rightValue": "critique",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e1d75233-a27f-4d08-b2cd-c86d4327cee3",
+      "name": "Ticket critique ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        -144
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dcef8516-d6cf-40bb-9d83-92a5cf4d89e9",
+              "name": "alert_message",
+              "type": "string",
+              "value": "={{ (\"Ticket critique : \" + $('Code in JavaScript').first().json.titre.slice(0, 255) + \" | \" + $('Code in JavaScript').first().json.id).replace(/@/g, \"\\uFF20\") }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a072c8ed-7571-4dc7-8729-2aef312302f4",
+      "name": "Preparer notification critique",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1056,
+        -272
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "GET workflow_logs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Executer Audit et Notification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executer Audit et Notification": {
+      "main": [
+        []
+      ]
+    },
+    "GET workflow_logs": {
+      "main": [
+        [
+          {
+            "node": "Inedit ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inedit ?": {
+      "main": [
+        [
+          {
+            "node": "Ticket critique ?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Doublon - No Operation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ticket critique ?": {
+      "main": [
+        [
+          {
+            "node": "Preparer notification critique",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparer notification critique": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "errorWorkflow": "BfvioaM5JDR5Nnat",
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "42c0f29e-a0d7-4ec9-a36b-7086e8c7b5d1",
+  "meta": {
+    "instanceId": "8a92f12dd1bb8388beb4a800b7ab4d054d63441c5ce3b7014714f9ae10815410"
+  },
+  "nodeGroups": [],
+  "id": "jhuKzH4MqiJI1mrQ",
+  "tags": []
+}
